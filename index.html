@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Workout Calendar — Attendance, Nutrition &amp; Progress Video</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0c;
+      --surface: #131317;
+      --surface-2: #1b1b21;
+      --border: #2a2a33;
+      --ink: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+    .font-display {
+      font-family: 'Anton', Impact, 'Arial Narrow', sans-serif;
+      letter-spacing: 0.04em;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+    .card-soft {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .tab-btn { transition: all 0.16s ease; }
+    .tab-btn.active {
+      background: var(--ink);
+      color: #0a0a0c;
+      font-weight: 700;
+    }
+    .cal-day { transition: transform 0.1s ease, border-color 0.12s ease; }
+    .cal-day:active { transform: scale(0.96); }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .alert-pulse { animation: pulseRing 1.8s infinite; }
+    @keyframes slideUp {
+      from { transform: translateY(14px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .slide-up { animation: slideUp 0.2s ease-out; }
+    input[type="time"]::-webkit-calendar-picker-indicator,
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="month"]::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Minimal Sticky Top Bar -->
+  <header class="sticky top-0 z-30 border-b border-zinc-800/90 bg-[#0a0a0c]/95 backdrop-blur">
+    <div class="max-w-lg mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center shrink-0 font-display text-sm text-white leading-none shadow-md shadow-red-900/40">
+          D1
+        </div>
+        <span class="font-display text-base tracking-wider text-white truncate">7-DAY SPLIT</span>
+      </div>
+
+      <nav class="flex items-center gap-1" aria-label="App tabs">
+        <button type="button" data-tab="home" class="tab-btn active px-3 py-1.5 rounded-lg text-[11px] font-semibold text-zinc-300 bg-zinc-900 border border-zinc-800 cursor-pointer">Home</button>
+        <button type="button" data-tab="gallery" class="tab-btn px-3 py-1.5 rounded-lg text-[11px] font-semibold text-zinc-300 bg-zinc-900 border border-zinc-800 cursor-pointer">Photos</button>
+        <button type="button" data-tab="plan" class="tab-btn px-3 py-1.5 rounded-lg text-[11px] font-semibold text-zinc-300 bg-zinc-900 border border-zinc-800 cursor-pointer">Alerts</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-lg mx-auto px-4 py-4 pb-12 space-y-3.5">
+
+    <!-- ==================== TAB 1: HOME (EXACT SKETCH LAYOUT) ==================== -->
+    <section id="tab-home" class="space-y-3.5">
+
+      <!-- 1. TOP BOX: DATE & (WHICH EXERCISE) -->
+      <div class="card relative overflow-hidden p-4 sm:p-5 border-zinc-700/90">
+        <div class="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-red-600/15 blur-2xl pointer-events-none"></div>
+        <div class="relative flex items-start justify-between gap-3">
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="selCycleBadge" class="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold uppercase tracking-wider">DAY 1</span>
+              <span id="selDateLabel" class="text-xs font-bold text-zinc-300">January 1, 2027</span>
+            </div>
+            <h1 id="selWorkoutTitle" class="font-display text-3xl sm:text-4xl text-white leading-tight tracking-wide">CHEST &amp; TRICEPS</h1>
+            <p id="selAlertInfo" class="text-[11px] text-zinc-400">Daily alert at 06:30 AM</p>
+          </div>
+
+
+        </div>
+      </div>
+
+      <!-- 2. ACTION ROW: [PROGRESS UPLOADER (LEFT)]   [ATTENDANCE (RIGHT)] -->
+      <div class="flex items-center justify-between gap-3">
+        <!-- LEFT: Compact Camera / Progress Uploader Button -->
+        <button id="openCameraBtn" type="button" class="relative h-14 px-3.5 rounded-2xl border border-zinc-700 bg-gradient-to-br from-zinc-900 to-zinc-950 hover:border-red-500 active:scale-95 transition flex items-center gap-2.5 cursor-pointer shadow-lg shrink-0" title="Open Progress Photo Camera">
+          <div id="homePhotoThumbWrap" class="hidden w-9 h-9 rounded-lg overflow-hidden border border-emerald-500/80 shrink-0">
+            <img id="homePhotoThumb" src="" alt="Saved photo" class="w-full h-full object-cover" />
+          </div>
+          <div id="homeCamIconWrap" class="w-9 h-9 rounded-xl bg-red-600/20 border border-red-500/50 text-red-400 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+          </div>
+          <div class="text-left leading-tight pr-0.5">
+            <div class="text-[11px] font-bold text-white" id="homePhotoLabel">Photo</div>
+            <div class="text-[9px] text-zinc-400 font-semibold uppercase tracking-wide" id="homePhotoSub">Upload</div>
+          </div>
+        </button>
+
+        <!-- RIGHT: Sequential Attendance Button -->
+        <button id="selTickBtn" type="button" class="flex-1 h-14 px-4 rounded-2xl font-bold text-sm bg-white text-black hover:bg-zinc-200 active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer shadow-lg">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+          </svg>
+          <span id="selTickText" class="truncate">Attendance</span>
+        </button>
+      </div>
+
+      <!-- 3. MIDDLE BOX: CALENDAR (FULL WIDTH, NO WEEKDAY NAMES) -->
+      <div class="card p-3.5 sm:p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <button id="prevMonthBtn" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-xs font-bold cursor-pointer">←</button>
+          <div class="text-center">
+            <h2 id="calendarMonthTitle" class="font-display text-xl tracking-wider text-white uppercase leading-none">JANUARY 2027</h2>
+            <p class="text-[10px] text-zinc-400 mt-0.5" id="calStatsLine">0 / 0 done · Streak 0d</p>
+          </div>
+          <button id="nextMonthBtn" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-xs font-bold cursor-pointer">→</button>
+        </div>
+
+        <div id="calendarGrid" class="grid grid-cols-5 sm:grid-cols-7 gap-1.5"></div>
+
+        <div class="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-zinc-800/80 text-[10px] text-zinc-400">
+          <div class="flex items-center gap-2.5">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Done</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500"></span> Next</span>
+            <span class="flex items-center gap-1">🔒 Locked</span>
+            <span class="flex items-center gap-1"><span class="text-amber-400">●</span> Photo</span>
+          </div>
+          <button id="jumpNextBtn" type="button" class="text-[10px] text-red-400 hover:text-red-300 font-bold cursor-pointer">Next Day →</button>
+        </div>
+      </div>
+
+      <!-- 4. BOTTOM ROW: [CALORIES + PROTEIN (LEFT)]   [PROGRESS VIDEO GENERATOR (RIGHT)] -->
+      <div class="grid grid-cols-12 gap-3 items-stretch">
+
+        <!-- LEFT: Calories & Protein Intake -->
+        <div class="col-span-7 card p-3.5 space-y-2.5">
+          <div class="space-y-1">
+            <label for="caloriesInput" class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+              <span>Calories</span>
+              <span class="text-amber-400 normal-case font-semibold">kcal today</span>
+            </label>
+            <input id="caloriesInput" type="number" min="0" step="10" placeholder="e.g. 2200" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500" />
+          </div>
+
+          <div class="space-y-1">
+            <label for="proteinInput" class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+              <span>Protein</span>
+              <span class="text-emerald-400 normal-case font-semibold">g intake</span>
+            </label>
+            <input id="proteinInput" type="number" min="0" step="1" placeholder="e.g. 140" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div class="pt-2 border-t border-zinc-800 space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+              <span>Water</span>
+              <span id="waterCountdown" class="text-sky-400 normal-case font-semibold">Hourly beep off</span>
+            </div>
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1 bg-zinc-950 border border-zinc-700 rounded-xl px-1.5 py-1">
+                <button id="waterMinusBtn" type="button" class="w-6 h-6 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold cursor-pointer">-</button>
+                <span id="waterCountLabel" class="min-w-[34px] text-center text-xs font-extrabold text-sky-400">0 gl</span>
+                <button id="waterPlusBtn" type="button" class="w-6 h-6 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer">+</button>
+              </div>
+              <button id="waterBeepToggleBtn" type="button" class="flex-1 py-1.5 px-2 rounded-xl text-[10px] font-bold border border-zinc-700 bg-zinc-900 text-zinc-300 cursor-pointer whitespace-nowrap">
+                Beep: OFF
+              </button>
+              <button id="waterTestBeepBtn" type="button" class="p-1.5 rounded-xl bg-zinc-900 border border-zinc-700 hover:bg-zinc-800 text-sky-400 cursor-pointer" title="Test water beep" aria-label="Test water beep">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 3s6 6.4 6 10.5a6 6 0 11-12 0C6 9.4 12 3 12 3z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Progress Video Generator Box -->
+        <button id="openVideoGenBtn" type="button" class="col-span-5 card p-3.5 flex flex-col items-center justify-center text-center gap-2 border-red-900/70 bg-gradient-to-b from-red-950/35 to-zinc-950 hover:border-red-500 active:scale-[0.98] transition cursor-pointer">
+          <div class="w-12 h-12 rounded-2xl bg-red-600/20 border border-red-500/60 text-red-400 flex items-center justify-center shadow-inner">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="text-xs font-extrabold text-white leading-tight">Progress Video</div>
+            <div class="text-[10px] text-zinc-400 font-semibold mt-0.5" id="homeVideoCount">0 photos</div>
+          </div>
+        </button>
+
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PHOTOS & MONTHLY VIDEO GENERATOR ==================== -->
+    <section id="tab-gallery" class="hidden space-y-4">
+      <div class="card p-4 space-y-3.5 border-red-900/60">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="px-2 py-0.5 rounded bg-red-600/20 text-red-400 text-[10px] font-bold uppercase tracking-wider">End-of-Month Recap</span>
+            <h2 class="font-display text-2xl tracking-wider text-white mt-1">PROGRESS VIDEO GENERATOR</h2>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="card-soft p-2.5 space-y-1">
+            <label for="videoMonthInput" class="block text-[10px] font-bold uppercase text-zinc-400">Month</label>
+            <input id="videoMonthInput" type="month" class="w-full px-2 py-1 rounded bg-zinc-950 border border-zinc-700 text-xs text-white focus:outline-none focus:border-red-500" />
+          </div>
+          <div class="card-soft p-2.5 space-y-1">
+            <label for="videoSpeedSelect" class="block text-[10px] font-bold uppercase text-zinc-400">Speed</label>
+            <select id="videoSpeedSelect" class="w-full px-2 py-1 rounded bg-zinc-950 border border-zinc-700 text-xs text-white focus:outline-none focus:border-red-500">
+              <option value="600">Fast (0.6s)</option>
+              <option value="1000" selected>Normal (1.0s)</option>
+              <option value="1600">Slow (1.6s)</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="generateVideoBtn" type="button" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 active:scale-[0.99] text-white text-xs font-bold cursor-pointer">
+          Generate Month Progress Video
+        </button>
+
+        <div id="videoProgressWrap" class="hidden space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-zinc-300">
+            <span id="videoProgressLabel">Rendering...</span>
+            <span id="videoProgressPct">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+            <div id="videoProgressBar" class="h-full bg-red-600 transition-all duration-150" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div id="videoResultWrap" class="hidden space-y-2.5 pt-2 border-t border-zinc-800">
+          <video id="videoResultPlayer" controls playsinline class="w-full max-h-[380px] rounded-xl bg-black border border-zinc-700"></video>
+          <div class="flex items-center justify-between gap-2">
+            <span id="videoMetaLabel" class="text-[11px] text-zinc-400"></span>
+            <a id="downloadVideoLink" href="#" download="monthly-progress.webm" class="px-4 py-2 rounded-xl bg-white text-black text-xs font-bold">Download</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-display text-xl tracking-wider text-white">ALL UPLOADED PHOTOS</h3>
+          <span id="galleryCount" class="text-xs font-bold text-zinc-400">0 photos</span>
+        </div>
+        <div id="galleryGrid" class="grid grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PLAN & ALERTS ==================== -->
+    <section id="tab-plan" class="hidden space-y-4">
+      <div class="card p-4 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display text-2xl tracking-wider text-white">PLAN &amp; ALERTS</h2>
+          <button id="resetPlanBtn" type="button" class="px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-semibold text-zinc-300 cursor-pointer">Reset</button>
+        </div>
+
+        <div class="card-soft p-3 space-y-1">
+          <label for="startDateInput" class="block text-[10px] font-bold uppercase text-zinc-400">Day 1 Start Date</label>
+          <input id="startDateInput" type="date" class="w-full px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white focus:outline-none focus:border-red-500" />
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="enableNotifyBtn" type="button" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-zinc-100 text-black cursor-pointer">Enable Notifications</button>
+          <button id="sendDayNotifyBtn" type="button" class="flex-1 py-2 rounded-xl text-xs font-semibold border border-zinc-700 bg-zinc-900 text-zinc-200 cursor-pointer">Notify Today</button>
+          <button id="exportIcsBtn" type="button" class="flex-1 py-2 rounded-xl text-xs font-bold bg-red-600 text-white cursor-pointer">Export .ICS</button>
+        </div>
+        <p class="text-[11px] text-zinc-400">Only the hourly <strong>Water Alarm</strong> rings loudly with 5s vibration. Your daily workout sends a clean notification bar reminder (e.g., <em>Jan 1 — Chest &amp; Triceps</em>).</p>
+
+        <div class="card-soft p-3 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-white">Real-Date Attendance Lock</div>
+            <div class="text-[11px] text-zinc-400">Blocks ticking future dates until the actual calendar day arrives.</div>
+          </div>
+          <button id="toggleStrictDateBtn" type="button" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white cursor-pointer shrink-0">ON</button>
+        </div>
+
+        <div id="planEditorList" class="space-y-2"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== BUILT-IN ENHANCED CAMERA MODAL ==================== -->
+  <div id="cameraModal" class="hidden fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-3">
+    <div class="card max-w-md w-full overflow-hidden border-zinc-700 flex flex-col">
+      <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="font-display text-lg tracking-wider text-white leading-none">PROGRESS CAMERA</h3>
+          <p id="cameraDateLabel" class="text-[11px] text-zinc-400 mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="photoInput" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[11px] font-bold text-white cursor-pointer">Gallery</label>
+          <button id="closeCameraBtn" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-white cursor-pointer">Close</button>
+        </div>
+      </div>
+      <input id="photoInput" type="file" accept="image/*" class="hidden" />
+
+      <div class="relative bg-black aspect-[3/4] w-full flex items-center justify-center overflow-hidden">
+        <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        <img id="cameraSnapshot" src="" alt="Captured preview" class="hidden w-full h-full object-contain bg-black" />
+        <div id="cameraErrorBox" class="hidden absolute inset-0 bg-zinc-950/95 p-6 flex flex-col items-center justify-center text-center gap-2">
+          <p class="text-sm font-bold text-red-400">Camera unavailable</p>
+          <p id="cameraErrorText" class="text-xs text-zinc-400">Tap Gallery above to upload a photo instead.</p>
+        </div>
+      </div>
+
+      <!-- Image Enhancer Filter Bar -->
+      <div class="px-3 py-2 bg-zinc-900/95 border-t border-zinc-800 flex items-center gap-1.5 overflow-x-auto">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-1 shrink-0">Enhancer</span>
+        <button type="button" data-filter="enhance" class="cam-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-600 text-white whitespace-nowrap cursor-pointer">✨ Enhance Pixels</button>
+        <button type="button" data-filter="crisp" class="cam-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700 whitespace-nowrap cursor-pointer">HD Crisp</button>
+        <button type="button" data-filter="bw" class="cam-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700 whitespace-nowrap cursor-pointer">B&amp;W Ink</button>
+        <button type="button" data-filter="none" class="cam-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700 whitespace-nowrap cursor-pointer">Original</button>
+      </div>
+
+      <div id="cameraLiveControls" class="p-3.5 flex items-center justify-between gap-3 bg-zinc-950">
+        <button id="flipCameraBtn" type="button" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white cursor-pointer">Flip</button>
+        <button id="capturePhotoBtn" type="button" class="w-14 h-14 rounded-full bg-white border-4 border-red-600 hover:bg-zinc-200 active:scale-90 transition cursor-pointer shrink-0" aria-label="Capture photo"></button>
+        <button id="removePhotoBtn" type="button" class="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-semibold text-red-400 cursor-pointer">Remove</button>
+      </div>
+
+      <div id="cameraReviewControls" class="hidden p-3.5 grid grid-cols-2 gap-3 bg-zinc-950">
+        <button id="retakePhotoBtn" type="button" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white cursor-pointer">Retake</button>
+        <button id="useCapturedBtn" type="button" class="py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold text-white cursor-pointer">Use Photo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alarm Modal -->
+  <div id="alarmModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card max-w-sm w-full p-6 text-center space-y-4 border-red-500 alert-pulse slide-up">
+      <p id="alarmModalTag" class="text-[11px] font-bold uppercase tracking-widest text-red-400">WORKOUT ALERT</p>
+      <h3 id="alarmModalTitle" class="font-display text-3xl text-white">CHEST &amp; TRICEPS</h3>
+      <p id="alarmModalSub" class="text-xs text-zinc-400">Time to train!</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="alarmSnoozeBtn" type="button" class="py-2.5 rounded-xl bg-zinc-800 text-white text-xs font-bold cursor-pointer">Snooze 10m</button>
+        <button id="alarmDoneBtn" type="button" class="py-2.5 rounded-xl bg-sky-600 text-white text-xs font-bold cursor-pointer">+1 Glass Water</button>
+      </div>
+      <button id="alarmDismissBtn" type="button" class="text-xs text-zinc-400 underline cursor-pointer">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- Photo Fullscreen Viewer -->
+  <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
+    <div class="max-w-md w-full space-y-2.5">
+      <div class="flex items-center justify-between text-white">
+        <span id="lightboxCaption" class="text-xs font-bold"></span>
+        <button id="closeLightboxBtn" type="button" class="px-3 py-1 rounded-lg bg-zinc-800 text-xs font-bold cursor-pointer">Close</button>
+      </div>
+      <img id="lightboxImg" src="" alt="Progress photo" class="w-full max-h-[75vh] object-contain rounded-xl border border-zinc-700 bg-zinc-950" />
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-zinc-100 text-black text-xs font-bold shadow-xl slide-up"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'rolling_7day_workout_sketch_v3';
+      const DEFAULT_CYCLE = [
+        { dayNum: 1, title: 'Chest & Triceps',      rest: false },
+        { dayNum: 2, title: 'Back & Biceps',        rest: false },
+        { dayNum: 3, title: 'Legs & Calves',        rest: false },
+        { dayNum: 4, title: 'Shoulders & Forearms', rest: false },
+        { dayNum: 5, title: 'Biceps & Triceps',     rest: false },
+        { dayNum: 6, title: 'Core & Calves',        rest: false },
+        { dayNum: 7, title: 'Rest Day',             rest: true  }
+      ];
+      const DEFAULT_START_DATE = '2027-01-01';
+
+      let state = loadState();
+      let viewYear = parseDateKey(state.startDate).getFullYear();
+      let viewMonth = parseDateKey(state.startDate).getMonth();
+      let selectedDateKey = state.startDate;
+      let lastAlertKey = '';
+      let snoozeUntil = null;
+      let audioCtx = null;
+
+      function clone(v) { return JSON.parse(JSON.stringify(v)); }
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            return {
+              startDate: p.startDate || DEFAULT_START_DATE,
+              alertTime: p.alertTime || '06:30',
+              soundOn: p.soundOn !== false,
+              strictDateLock: p.strictDateLock !== false,
+              cycle: Array.isArray(p.cycle) && p.cycle.length === 7 ? p.cycle : clone(DEFAULT_CYCLE),
+              logs: p.logs || {} // { done, photo, calories, protein }
+            };
+          }
+        } catch (e) {}
+        return { startDate: DEFAULT_START_DATE, alertTime: '06:30', soundOn: true, strictDateLock: true, cycle: clone(DEFAULT_CYCLE), logs: {} };
+      }
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+        catch (e) { showToast('Storage almost full — remove old photos'); }
+      }
+      function ensureLog(k) {
+        if (!state.logs[k]) state.logs[k] = { done: false, photo: '', calories: '', protein: '', water: 0 };
+        return state.logs[k];
+      }
+      function toDateKey(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      function parseDateKey(k) {
+        const [y, m, d] = k.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+      function addDaysKey(k, n) {
+        const d = parseDateKey(k); d.setDate(d.getDate() + n); return toDateKey(d);
+      }
+      function daysBetween(a, b) {
+        const s = parseDateKey(a), t = parseDateKey(b);
+        return Math.round((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) - Date.UTC(s.getFullYear(), s.getMonth(), s.getDate())) / 86400000);
+      }
+      function getCycleItemForDate(dateKey) {
+        const diff = daysBetween(state.startDate, dateKey);
+        if (diff < 0) return null;
+        return { ...state.cycle[((diff % 7) + 7) % 7], cycleNumber: Math.floor(diff / 7) + 1 };
+      }
+      function getNextPendingDateKey() {
+        let k = state.startDate;
+        for (let i = 0; i < 3650; i++) {
+          if (!state.logs[k] || !state.logs[k].done) return k;
+          k = addDaysKey(k, 1);
+        }
+        return k;
+      }
+      function getLastCompletedDateKey() {
+        const nxt = getNextPendingDateKey();
+        return nxt === state.startDate ? null : addDaysKey(nxt, -1);
+      }
+      function formatDateHuman(k) {
+        return parseDateKey(k).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
+      }
+      function formatTime12(hhmm) {
+        if (!hhmm || !hhmm.includes(':')) return '--:--';
+        const [hS, mS] = hhmm.split(':');
+        let h = parseInt(hS, 10);
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        return `${h % 12 || 12}:${mS} ${ampm}`;
+      }
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      }
+      function escapeAttr(s) { return String(s).replace(/"/g, '&quot;'); }
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function playChime() {
+        if (!state.soundOn) return;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + i * 0.14);
+            g.gain.setValueAtTime(0.001, now + i * 0.14);
+            g.gain.exponentialRampToValueAtTime(0.24, now + i * 0.14 + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.45);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(now + i * 0.14); osc.stop(now + i * 0.14 + 0.48);
+          });
+        } catch (e) {}
+      }
+
+      // Strong pulsing vibration pattern for Android silent mode
+      const ALARM_VIBRATE_PATTERN = [600, 150, 600, 150, 600, 150, 600, 150, 600, 150, 600, 150, 500]; // 5 seconds total
+      function vibrateAlarm() {
+        try {
+          if (navigator.vibrate) navigator.vibrate(ALARM_VIBRATE_PATTERN);
+        } catch (e) {}
+      }
+
+      function sendSilentNotification(title, body, tag) {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(title, {
+              body,
+              tag: tag || 'workout-alarm',
+              vibrate: ALARM_VIBRATE_PATTERN,
+              requireInteraction: true,
+              renotify: true
+            });
+          } catch (e) {}
+        }
+      }
+
+      function triggerWaterModal(title, sub) {
+        document.getElementById('alarmModalTag').textContent = 'HOURLY WATER ALARM';
+        document.getElementById('alarmModalTitle').textContent = title.toUpperCase();
+        document.getElementById('alarmModalSub').textContent = sub;
+        document.getElementById('alarmModal').classList.remove('hidden');
+        playWaterBeep();
+        vibrateAlarm();
+        sendSilentNotification(title, sub, 'water-alarm');
+      }
+
+      // Sends a clean notification bar reminder for the day's workout (no loud alarm sound)
+      function sendDailyWorkoutBarNotification(dateKey) {
+        const plan = getCycleItemForDate(dateKey);
+        if (!plan) return false;
+        const shortDate = formatDateHuman(dateKey).replace(/, \d{4}/, '');
+        const title = `${shortDate} — ${plan.title}`;
+        const body = plan.rest ? 'Rest & Recovery Day' : `Day ${plan.dayNum} of your 7-day cycle`;
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(title, { body, tag: 'daily-workout-' + dateKey, renotify: false });
+          } catch (e) {}
+        }
+        showToast(title);
+        return true;
+      }
+
+      function autoNotifyTodayOnce() {
+        const todayKey = toDateKey(new Date());
+        if (lastAlertKey === todayKey) return;
+        const plan = getCycleItemForDate(todayKey);
+        if (plan) {
+          lastAlertKey = todayKey;
+          sendDailyWorkoutBarNotification(todayKey);
+        }
+      }
+
+      function renderHome() {
+        const monthDate = new Date(viewYear, viewMonth, 1);
+        document.getElementById('calendarMonthTitle').textContent = monthDate.toLocaleDateString([], { month: 'long', year: 'numeric' }).toUpperCase();
+
+        const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const todayKey = toDateKey(new Date());
+        const nextPendingKey = getNextPendingDateKey();
+        const lastCompletedKey = getLastCompletedDateKey();
+        let doneCnt = 0, totalCnt = 0, monthPhotoCnt = 0;
+        const monthPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-`;
+
+        let html = '';
+        for (let d = 1; d <= daysInMonth; d++) {
+          const key = toDateKey(new Date(viewYear, viewMonth, d));
+          const plan = getCycleItemForDate(key);
+          const log = state.logs[key] || {};
+          const isDone = Boolean(log.done);
+          const hasPhoto = Boolean(log.photo);
+          const isSelected = key === selectedDateKey;
+          const isFuture = Boolean(state.strictDateLock && key > todayKey);
+          const isNext = key === nextPendingKey && !isFuture;
+          const isLocked = Boolean(plan && !isDone && (!isNext || isFuture));
+
+          if (plan) { totalCnt++; if (isDone) doneCnt++; }
+          if (hasPhoto && key.startsWith(monthPrefix)) monthPhotoCnt++;
+
+          const borderCls = isSelected
+            ? 'border-white bg-zinc-800'
+            : (isNext ? 'border-red-500 bg-red-950/30' : 'border-zinc-800 bg-zinc-900/75 hover:border-zinc-600');
+
+          html += `
+            <button type="button" data-date="${key}" class="cal-day min-h-[60px] rounded-xl p-1.5 text-left flex flex-col justify-between border cursor-pointer ${borderCls} ${isLocked ? 'opacity-55' : ''}">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-[11px] font-extrabold ${isNext ? 'text-red-400' : 'text-white'}">${d}</span>
+                <div class="flex items-center gap-0.5">
+                  ${hasPhoto ? '<span class="text-[8px] text-amber-400">●</span>' : ''}
+                  ${isLocked
+                    ? '<span class="text-[8px] text-zinc-500">🔒</span>'
+                    : `<span class="w-2 h-2 rounded-full ${isDone ? 'bg-emerald-500' : (isNext ? 'bg-red-500' : 'bg-zinc-600')}"></span>`}
+                </div>
+              </div>
+              <div class="text-[9px] font-bold leading-tight truncate ${isDone ? 'text-emerald-400' : (isNext ? 'text-red-400' : 'text-zinc-400')}">
+                ${plan ? `D${plan.dayNum}${isDone ? '✓' : ''}` : '—'}
+              </div>
+            </button>
+          `;
+        }
+        document.getElementById('calendarGrid').innerHTML = html;
+        document.getElementById('calendarGrid').querySelectorAll('[data-date]').forEach(btn => {
+          btn.addEventListener('click', () => { selectedDateKey = btn.dataset.date; renderHome(); });
+        });
+
+        const streak = Math.max(0, daysBetween(state.startDate, nextPendingKey));
+        document.getElementById('calStatsLine').textContent = `${doneCnt}/${totalCnt} done · Streak ${streak}d`;
+        document.getElementById('homeVideoCount').textContent = `${monthPhotoCnt} ${monthPhotoCnt === 1 ? 'photo' : 'photos'}`;
+
+        // Top Box: Date & (Which Exercise)
+        const selPlan = getCycleItemForDate(selectedDateKey);
+        const selLog = state.logs[selectedDateKey] || {};
+        document.getElementById('selDateLabel').textContent = formatDateHuman(selectedDateKey);
+        const badge = document.getElementById('selCycleBadge');
+        if (selPlan) {
+          badge.textContent = `DAY ${selPlan.dayNum}`;
+          badge.className = selPlan.rest
+            ? 'px-2 py-0.5 rounded-full bg-zinc-700 text-zinc-200 text-[10px] font-bold uppercase tracking-wider'
+            : 'px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold uppercase tracking-wider';
+          document.getElementById('selWorkoutTitle').textContent = selPlan.title.toUpperCase();
+          document.getElementById('selAlertInfo').textContent = selPlan.rest ? 'Rest & Recovery Day' : `Cycle #${selPlan.cycleNumber} · Daily bar notification ready`;
+        } else {
+          badge.textContent = 'PRE-START';
+          badge.className = 'px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 text-[10px] font-bold uppercase tracking-wider';
+          document.getElementById('selWorkoutTitle').textContent = 'BEFORE DAY 1';
+          document.getElementById('selAlertInfo').textContent = `Starts ${formatDateHuman(state.startDate)}`;
+        }
+
+        // Photo Uploader Button thumbnail state
+        const hasSelPhoto = Boolean(selLog.photo);
+        document.getElementById('homePhotoThumbWrap').classList.toggle('hidden', !hasSelPhoto);
+        document.getElementById('homeCamIconWrap').classList.toggle('hidden', hasSelPhoto);
+        if (hasSelPhoto) document.getElementById('homePhotoThumb').src = selLog.photo;
+        document.getElementById('homePhotoLabel').textContent = hasSelPhoto ? 'Saved' : 'Photo';
+        document.getElementById('homePhotoSub').textContent = hasSelPhoto ? 'Tap edit' : 'Camera';
+
+        // Strict Sequential Attendance button
+        const tickBtn = document.getElementById('selTickBtn');
+        const tickTxt = document.getElementById('selTickText');
+        tickBtn.disabled = false;
+        if (!selPlan) {
+          tickBtn.disabled = true;
+          tickBtn.className = 'flex-1 h-14 px-4 rounded-2xl font-bold text-sm bg-zinc-800 text-zinc-500 border border-zinc-700 cursor-not-allowed flex items-center justify-center gap-2';
+          tickTxt.textContent = 'Before Start';
+        } else if (selLog.done && selectedDateKey === lastCompletedKey) {
+          tickBtn.className = 'flex-1 h-14 px-4 rounded-2xl font-bold text-sm bg-emerald-600 text-white hover:bg-emerald-500 transition flex items-center justify-center gap-2 cursor-pointer';
+          tickTxt.textContent = 'Present ✓ (Undo)';
+        } else if (selLog.done) {
+          tickBtn.disabled = true;
+          tickBtn.className = 'flex-1 h-14 px-4 rounded-2xl font-bold text-sm bg-emerald-900/50 text-emerald-300 border border-emerald-700/60 cursor-not-allowed flex items-center justify-center gap-2';
+          tickTxt.textContent = 'Present ✓';
+        } else if (state.strictDateLock && selectedDateKey > todayKey) {
+          tickBtn.disabled = true;
+          tickBtn.className = 'flex-1 h-14 px-4 rounded-2xl font-bold text-xs bg-zinc-800 text-zinc-400 border border-zinc-700 cursor-not-allowed flex items-center justify-center gap-1.5';
+          tickTxt.textContent = `🔒 Opens ${formatDateHuman(selectedDateKey).replace(/, \d{4}/, '')}`;
+        } else if (selectedDateKey === nextPendingKey) {
+          tickBtn.className = 'flex-1 h-14 px-4 rounded-2xl font-bold text-sm bg-white text-black hover:bg-zinc-200 transition flex items-center justify-center gap-2 cursor-pointer shadow-lg';
+          tickTxt.textContent = 'Attendance ✓';
+        } else {
+          tickBtn.disabled = true;
+          tickBtn.className = 'flex-1 h-14 px-4 rounded-2xl font-bold text-xs bg-zinc-800 text-zinc-400 border border-zinc-700 cursor-not-allowed flex items-center justify-center gap-1.5';
+          tickTxt.textContent = `🔒 Do ${formatDateHuman(nextPendingKey).replace(/, \d{4}/, '')}`;
+        }
+
+        // Calories, Protein & Water values for selected date
+        document.getElementById('caloriesInput').value = selLog.calories || '';
+        document.getElementById('proteinInput').value = selLog.protein || '';
+        document.getElementById('waterCountLabel').textContent = `${selLog.water || 0} gl`;
+      }
+
+      function renderGallery() {
+        document.getElementById('videoMonthInput').value = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
+        const keys = Object.keys(state.logs).filter(k => state.logs[k] && state.logs[k].photo).sort().reverse();
+        document.getElementById('galleryCount').textContent = `${keys.length} ${keys.length === 1 ? 'photo' : 'photos'}`;
+        const grid = document.getElementById('galleryGrid');
+        if (!keys.length) {
+          grid.innerHTML = `<div class="col-span-full card-soft p-6 text-center text-xs text-zinc-400">No photos yet. Tap the Camera button on the Home screen to capture daily progress photos.</div>`;
+          return;
+        }
+        grid.innerHTML = keys.map(k => {
+          const l = state.logs[k], p = getCycleItemForDate(k);
+          return `
+            <div class="card-soft overflow-hidden">
+              <button type="button" data-zoom="${k}" class="block w-full h-40 bg-zinc-950 cursor-pointer">
+                <img src="${l.photo}" alt="Progress ${k}" class="w-full h-full object-cover" />
+              </button>
+              <div class="p-2 flex items-center justify-between gap-1">
+                <div class="min-w-0">
+                  <div class="text-[11px] font-bold text-white truncate">${formatDateHuman(k)}</div>
+                  <div class="text-[10px] text-red-400">${p ? `Day ${p.dayNum} · ${escapeHtml(p.title)}` : ''}</div>
+                </div>
+                ${l.done ? '<span class="text-emerald-400 text-xs font-bold">✓</span>' : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+        grid.querySelectorAll('[data-zoom]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const k = btn.dataset.zoom;
+            document.getElementById('lightboxImg').src = state.logs[k].photo;
+            document.getElementById('lightboxCaption').textContent = formatDateHuman(k);
+            document.getElementById('lightboxModal').classList.remove('hidden');
+          });
+        });
+      }
+
+      function renderPlanEditor() {
+        document.getElementById('startDateInput').value = state.startDate;
+
+        const sBtn = document.getElementById('toggleStrictDateBtn');
+        if (sBtn) {
+          sBtn.textContent = state.strictDateLock ? 'ON' : 'OFF';
+          sBtn.className = state.strictDateLock
+            ? 'px-3 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white cursor-pointer shrink-0'
+            : 'px-3 py-1.5 rounded-lg text-[11px] font-bold bg-zinc-800 text-zinc-400 border border-zinc-700 cursor-pointer shrink-0';
+        }
+        document.getElementById('planEditorList').innerHTML = state.cycle.map((item, idx) => `
+          <div class="card-soft p-2.5 flex items-center gap-2.5">
+            <span class="w-14 shrink-0 font-display text-sm text-red-400">DAY ${item.dayNum}</span>
+            <input type="text" data-idx="${idx}" value="${escapeAttr(item.title)}" class="flex-1 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white focus:outline-none focus:border-red-500" />
+            <button type="button" data-rest="${idx}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer shrink-0 ${item.rest ? 'border-zinc-500 bg-zinc-700 text-white' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}">${item.rest ? 'Rest' : 'Work'}</button>
+          </div>
+        `).join('');
+        document.querySelectorAll('#planEditorList input[data-idx]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const i = Number(inp.dataset.idx);
+            state.cycle[i].title = inp.value.trim() || `Day ${i + 1}`;
+            saveState(); renderHome();
+          });
+        });
+        document.querySelectorAll('#planEditorList button[data-rest]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const i = Number(btn.dataset.rest);
+            state.cycle[i].rest = !state.cycle[i].rest;
+            saveState(); renderPlanEditor(); renderHome();
+          });
+        });
+      }
+
+      function switchTab(name) {
+        ['home', 'gallery', 'plan'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== name));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+        if (name === 'home') renderHome();
+        if (name === 'gallery') renderGallery();
+        if (name === 'plan') renderPlanEditor();
+      }
+
+      // ===== CAMERA + ENHANCER =====
+      let cameraStream = null, cameraFacing = 'user', capturedDataUrl = '', rawCapturedCanvas = null, activeFilter = 'enhance';
+      const FILTERS = {
+        enhance: { css: 'brightness(1.08) contrast(1.16) saturate(1.12)', sharpen: 0.35 },
+        crisp:   { css: 'brightness(1.06) contrast(1.28) saturate(1.18)', sharpen: 0.55 },
+        bw:      { css: 'grayscale(1) contrast(1.38) brightness(1.06)',   sharpen: 0.45 },
+        none:    { css: 'none',                                            sharpen: 0 }
+      };
+      function applyFilterUI() {
+        const v = document.getElementById('cameraVideo');
+        if (v) v.style.filter = (FILTERS[activeFilter] || FILTERS.enhance).css;
+        document.querySelectorAll('.cam-filter-btn').forEach(b => {
+          const on = b.dataset.filter === activeFilter;
+          b.className = on
+            ? 'cam-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-600 text-white whitespace-nowrap cursor-pointer'
+            : 'cam-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700 whitespace-nowrap cursor-pointer';
+        });
+      }
+      // Multi-stage pixel enhancer: auto-levels dynamic range + edge-preserving denoise + unsharp mask
+      function enhanceImagePixels(ctx, w, h, amt, doAutoLevels) {
+        try {
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const src = imgData.data;
+
+          // Stage 1: Auto-levels luminance percentile stretch (fixes flat/dim camera sensors)
+          let lo = 0, hi = 255;
+          if (doAutoLevels) {
+            const hist = new Uint32Array(256);
+            const total = w * h;
+            for (let i = 0; i < src.length; i += 4) {
+              const lum = Math.min(255, Math.round(0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2]));
+              hist[lum]++;
+            }
+            let sum = 0;
+            const loCut = total * 0.015, hiCut = total * 0.985;
+            for (let v = 0; v < 256; v++) {
+              sum += hist[v];
+              if (sum >= loCut && lo === 0) lo = v;
+              if (sum >= hiCut) { hi = v; break; }
+            }
+            if (hi - lo < 40) { lo = 0; hi = 255; }
+          }
+          const scale = hi > lo ? 255 / (hi - lo) : 1;
+
+          // Stage 2: Edge-aware denoise blend + unsharp mask detail boost
+          const out = new Uint8ClampedArray(src.length);
+          const k = amt || 0;
+          const center = 1 + 4 * k;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const i = (y * w + x) * 4;
+              if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || k <= 0) {
+                for (let ch = 0; ch < 3; ch++) {
+                  const val = doAutoLevels ? (src[i + ch] - lo) * scale : src[i + ch];
+                  out[i + ch] = val < 0 ? 0 : (val > 255 ? 255 : val);
+                }
+                out[i + 3] = src[i + 3];
+                continue;
+              }
+              const up = i - w * 4, dn = i + w * 4, lt = i - 4, rt = i + 4;
+              for (let ch = 0; ch < 3; ch++) {
+                const cur = src[i + ch];
+                const avg = (src[up + ch] + src[dn + ch] + src[lt + ch] + src[rt + ch]) * 0.25;
+                // Gentle denoise on flat regions while sharpening true edges
+                const diff = Math.abs(cur - avg);
+                let v = diff < 8
+                  ? (cur * 0.65 + avg * 0.35)
+                  : (cur * center - k * (src[up + ch] + src[dn + ch] + src[lt + ch] + src[rt + ch]));
+                if (doAutoLevels) v = (v - lo) * scale;
+                out[i + ch] = v < 0 ? 0 : (v > 255 ? 255 : v);
+              }
+              out[i + 3] = src[i + 3];
+            }
+          }
+          imgData.data.set(out);
+          ctx.putImageData(imgData, 0, 0);
+        } catch (e) {}
+      }
+
+      function renderEnhancedFromRaw() {
+        if (!rawCapturedCanvas) return;
+        const cfg = FILTERS[activeFilter] || FILTERS.enhance;
+        // Upscale smaller photos smoothly (up to 1.5x, capped at 1280px) when enhancing
+        const shouldUpscale = activeFilter !== 'none' && Math.max(rawCapturedCanvas.width, rawCapturedCanvas.height) < 960;
+        const upscaleFactor = shouldUpscale ? Math.min(1.5, 1280 / Math.max(rawCapturedCanvas.width, rawCapturedCanvas.height)) : 1;
+        const w = Math.round(rawCapturedCanvas.width * upscaleFactor);
+        const h = Math.round(rawCapturedCanvas.height * upscaleFactor);
+
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.filter = cfg.css;
+        ctx.drawImage(rawCapturedCanvas, 0, 0, w, h);
+        ctx.filter = 'none';
+        if (activeFilter !== 'none') {
+          enhanceImagePixels(ctx, w, h, cfg.sharpen, activeFilter === 'enhance' || activeFilter === 'crisp');
+        }
+        capturedDataUrl = c.toDataURL('image/jpeg', 0.88);
+        document.getElementById('cameraSnapshot').src = capturedDataUrl;
+      }
+      function stopCam() {
+        if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+        document.getElementById('cameraVideo').srcObject = null;
+      }
+      async function startCam() {
+        stopCam();
+        const errBox = document.getElementById('cameraErrorBox'), video = document.getElementById('cameraVideo'), snap = document.getElementById('cameraSnapshot');
+        errBox.classList.add('hidden'); snap.classList.add('hidden'); video.classList.remove('hidden');
+        document.getElementById('cameraLiveControls').classList.remove('hidden');
+        document.getElementById('cameraReviewControls').classList.add('hidden');
+        video.style.transform = cameraFacing === 'user' ? 'scaleX(-1)' : 'none';
+        applyFilterUI();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          errBox.classList.remove('hidden'); return;
+        }
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: cameraFacing } }, audio: false });
+          video.srcObject = cameraStream; await video.play();
+        } catch (e) { errBox.classList.remove('hidden'); }
+      }
+      function closeCam() { stopCam(); capturedDataUrl = ''; rawCapturedCanvas = null; document.getElementById('cameraModal').classList.add('hidden'); }
+
+      // ===== MONTHLY VIDEO GENERATOR =====
+      let lastVideoUrl = null;
+      async function generateMonthlyVideo() {
+        const monthVal = document.getElementById('videoMonthInput').value || `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
+        const msPerPhoto = parseInt(document.getElementById('videoSpeedSelect').value, 10) || 1000;
+        const keys = Object.keys(state.logs).filter(k => k.startsWith(monthVal + '-') && state.logs[k] && state.logs[k].photo).sort();
+        if (!keys.length) { showToast(`No photos in ${monthVal} yet`); return; }
+        if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) { showToast('Video recording unsupported in this browser'); return; }
+
+        const btn = document.getElementById('generateVideoBtn');
+        const pw = document.getElementById('videoProgressWrap'), pb = document.getElementById('videoProgressBar'), pp = document.getElementById('videoProgressPct');
+        btn.disabled = true; pw.classList.remove('hidden'); document.getElementById('videoResultWrap').classList.add('hidden');
+
+        try {
+          const imgs = [];
+          for (let i = 0; i < keys.length; i++) {
+            const img = await new Promise((res, rej) => { const el = new Image(); el.onload = () => res(el); el.onerror = rej; el.src = state.logs[keys[i]].photo; });
+            imgs.push({ key: keys[i], img, plan: getCycleItemForDate(keys[i]) });
+          }
+          const W = 720, H = 960, canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+          const ctx = canvas.getContext('2d');
+          const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+          const rec = mime ? new MediaRecorder(canvas.captureStream(30), { mimeType: mime }) : new MediaRecorder(canvas.captureStream(30));
+          const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+          const done = new Promise(r => rec.onstop = r);
+          rec.start();
+
+          for (let i = 0; i < imgs.length; i++) {
+            const e = imgs[i];
+            const pct = Math.round(((i + 1) / imgs.length) * 100);
+            pb.style.width = pct + '%'; pp.textContent = pct + '%';
+            ctx.fillStyle = '#0a0a0c'; ctx.fillRect(0, 0, W, H);
+            const r = Math.min((W - 48) / e.img.width, (H - 165) / e.img.height);
+            const dw = e.img.width * r, dh = e.img.height * r;
+            ctx.drawImage(e.img, (W - dw) / 2, (H - 165 - dh) / 2 + 20, dw, dh);
+            ctx.fillStyle = 'rgba(10,10,12,0.92)'; ctx.fillRect(0, H - 130, W, 130);
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(0, H - 130, W, 4);
+            ctx.font = 'bold 22px Inter, sans-serif'; ctx.fillText(e.plan ? `DAY ${e.plan.dayNum}` : 'PROGRESS', 32, H - 86);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 34px Inter, sans-serif'; ctx.fillText(formatDateHuman(e.key), 32, H - 46);
+            ctx.fillStyle = '#a1a1aa'; ctx.font = '600 20px Inter, sans-serif'; ctx.fillText(e.plan ? e.plan.title : '', 32, H - 18);
+            await new Promise(res => setTimeout(res, msPerPhoto));
+          }
+          rec.stop(); await done;
+          const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+          if (lastVideoUrl) URL.revokeObjectURL(lastVideoUrl);
+          lastVideoUrl = URL.createObjectURL(new Blob(chunks, { type: mime || 'video/webm' }));
+          document.getElementById('videoResultPlayer').src = lastVideoUrl;
+          const dl = document.getElementById('downloadVideoLink'); dl.href = lastVideoUrl; dl.download = `progress-${monthVal}.${ext}`;
+          document.getElementById('videoMetaLabel').textContent = `${imgs.length} photos combined (${ext.toUpperCase()})`;
+          document.getElementById('videoResultWrap').classList.remove('hidden');
+          showToast('Progress video ready!');
+        } catch (err) { showToast('Could not generate video'); }
+        finally { btn.disabled = false; pw.classList.add('hidden'); }
+      }
+
+      function exportICS() {
+        const start = parseDateKey(state.startDate), [hh, mm] = state.alertTime.split(':').map(Number);
+        const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//WorkoutSplit//EN', 'CALSCALE:GREGORIAN'];
+        for (let i = 0; i < 60; i++) {
+          const item = state.cycle[i % 7]; if (item.rest) continue;
+          const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+          const ds = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+          const tS = `${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`, tE = `${String((hh + 1) % 24).padStart(2, '0')}${String(mm).padStart(2, '0')}00`;
+          lines.push('BEGIN:VEVENT', `UID:wk-${i}-${stamp}`, `DTSTAMP:${stamp}`, `DTSTART:${ds}T${tS}`, `DTEND:${ds}T${tE}`, `SUMMARY:Day ${item.dayNum} - ${item.title}`, 'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:Workout soon', 'END:VALARM', 'END:VEVENT');
+        }
+        lines.push('END:VCALENDAR');
+        const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
+        const a = document.createElement('a'); a.href = url; a.download = 'workout-cycle-60days.ics'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('60-day .ICS exported!');
+      }
+
+      // ===== WIRE EVENTS =====
+      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.getElementById('prevMonthBtn').addEventListener('click', () => { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } renderHome(); });
+      document.getElementById('nextMonthBtn').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } renderHome(); });
+      document.getElementById('jumpNextBtn').addEventListener('click', () => {
+        const nk = getNextPendingDateKey(), d = parseDateKey(nk);
+        viewYear = d.getFullYear(); viewMonth = d.getMonth(); selectedDateKey = nk; renderHome();
+      });
+      document.getElementById('openVideoGenBtn').addEventListener('click', () => switchTab('gallery'));
+      document.getElementById('generateVideoBtn').addEventListener('click', generateMonthlyVideo);
+
+      document.getElementById('selTickBtn').addEventListener('click', () => {
+        const nk = getNextPendingDateKey(), lk = getLastCompletedDateKey(), log = ensureLog(selectedDateKey);
+        if (log.done) {
+          if (selectedDateKey !== lk) return;
+          log.done = false; saveState(); renderHome(); showToast('Unmarked latest day');
+        } else {
+          const todayKey = toDateKey(new Date());
+          if (state.strictDateLock && selectedDateKey > todayKey) {
+            showToast(`Unlocks on ${formatDateHuman(selectedDateKey)}`);
+            return;
+          }
+          if (selectedDateKey !== nk) return;
+          log.done = true; saveState(); renderHome(); showToast(`Done! Next: ${formatDateHuman(getNextPendingDateKey())}`);
+        }
+      });
+
+      document.getElementById('caloriesInput').addEventListener('input', ev => { ensureLog(selectedDateKey).calories = ev.target.value; saveState(); });
+      document.getElementById('proteinInput').addEventListener('input', ev => { ensureLog(selectedDateKey).protein = ev.target.value; saveState(); });
+
+      document.getElementById('openCameraBtn').addEventListener('click', () => {
+        document.getElementById('cameraDateLabel').textContent = formatDateHuman(selectedDateKey);
+        document.getElementById('cameraModal').classList.remove('hidden');
+        startCam();
+      });
+      document.getElementById('closeCameraBtn').addEventListener('click', closeCam);
+      document.getElementById('flipCameraBtn').addEventListener('click', () => { cameraFacing = cameraFacing === 'user' ? 'environment' : 'user'; startCam(); });
+      document.getElementById('capturePhotoBtn').addEventListener('click', () => {
+        const v = document.getElementById('cameraVideo'); if (!v.videoWidth) return;
+        const max = 900; let w = v.videoWidth, h = v.videoHeight;
+        if (w > max || h > max) { if (w >= h) { h = Math.round(h / w * max); w = max; } else { w = Math.round(w / h * max); h = max; } }
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        if (cameraFacing === 'user') { ctx.translate(w, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(v, 0, 0, w, h);
+        rawCapturedCanvas = c; renderEnhancedFromRaw();
+        v.classList.add('hidden'); document.getElementById('cameraSnapshot').classList.remove('hidden');
+        document.getElementById('cameraLiveControls').classList.add('hidden');
+        document.getElementById('cameraReviewControls').classList.remove('hidden');
+      });
+      document.getElementById('retakePhotoBtn').addEventListener('click', () => {
+        capturedDataUrl = ''; rawCapturedCanvas = null;
+        document.getElementById('cameraSnapshot').classList.add('hidden'); document.getElementById('cameraVideo').classList.remove('hidden');
+        document.getElementById('cameraReviewControls').classList.add('hidden'); document.getElementById('cameraLiveControls').classList.remove('hidden');
+      });
+      document.getElementById('useCapturedBtn').addEventListener('click', () => {
+        if (!capturedDataUrl) return;
+        ensureLog(selectedDateKey).photo = capturedDataUrl; saveState(); closeCam(); renderHome(); showToast('Photo saved!');
+      });
+      document.getElementById('removePhotoBtn').addEventListener('click', () => {
+        if (state.logs[selectedDateKey]) { state.logs[selectedDateKey].photo = ''; saveState(); closeCam(); renderHome(); showToast('Photo removed'); }
+      });
+      document.querySelectorAll('.cam-filter-btn').forEach(b => b.addEventListener('click', () => {
+        activeFilter = b.dataset.filter; applyFilterUI(); if (rawCapturedCanvas) renderEnhancedFromRaw();
+      }));
+      document.getElementById('photoInput').addEventListener('change', ev => {
+        const f = ev.target.files && ev.target.files[0]; if (!f) return;
+        const rd = new FileReader();
+        rd.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            stopCam();
+            const max = 1000; let w = img.width, h = img.height;
+            if (w > max || h > max) { if (w >= h) { h = Math.round(h / w * max); w = max; } else { w = Math.round(w / h * max); h = max; } }
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            const ctx = c.getContext('2d');
+            ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, w, h);
+            rawCapturedCanvas = c;
+            activeFilter = 'enhance';
+            applyFilterUI();
+            renderEnhancedFromRaw();
+            document.getElementById('cameraErrorBox').classList.add('hidden');
+            document.getElementById('cameraVideo').classList.add('hidden');
+            document.getElementById('cameraSnapshot').classList.remove('hidden');
+            document.getElementById('cameraLiveControls').classList.add('hidden');
+            document.getElementById('cameraReviewControls').classList.remove('hidden');
+            document.getElementById('cameraModal').classList.remove('hidden');
+            showToast('✨ Pixels enhanced — tap Use Photo to save');
+          };
+          img.src = e.target.result;
+        };
+        rd.readAsDataURL(f); ev.target.value = '';
+      });
+
+
+      document.getElementById('alarmSnoozeBtn').addEventListener('click', () => { snoozeUntil = new Date(Date.now() + 600000); document.getElementById('alarmModal').classList.add('hidden'); showToast('Snoozed 10m'); });
+      document.getElementById('alarmDoneBtn').addEventListener('click', () => {
+        const l = ensureLog(selectedDateKey);
+        l.water = (Number(l.water) || 0) + 1;
+        saveState();
+        document.getElementById('alarmModal').classList.add('hidden');
+        document.getElementById('waterCountLabel').textContent = `${l.water} gl`;
+        showToast(`Water logged: ${l.water} gl`);
+      });
+      document.getElementById('alarmDismissBtn').addEventListener('click', () => document.getElementById('alarmModal').classList.add('hidden'));
+      document.getElementById('closeLightboxBtn').addEventListener('click', () => document.getElementById('lightboxModal').classList.add('hidden'));
+      document.getElementById('startDateInput').addEventListener('change', ev => {
+        if (!ev.target.value) return; state.startDate = ev.target.value;
+        const d = parseDateKey(state.startDate); viewYear = d.getFullYear(); viewMonth = d.getMonth(); selectedDateKey = state.startDate;
+        saveState(); renderHome(); showToast('Start date updated');
+      });
+      document.getElementById('sendDayNotifyBtn').addEventListener('click', () => {
+        const ok = sendDailyWorkoutBarNotification(selectedDateKey);
+        if (!ok) showToast('Pick a date on or after Day 1');
+      });
+      document.getElementById('toggleStrictDateBtn').addEventListener('click', () => {
+        state.strictDateLock = !state.strictDateLock;
+        saveState(); renderPlanEditor(); renderHome();
+        showToast(state.strictDateLock ? 'Real-date lock ON' : 'Real-date lock OFF');
+      });
+      document.getElementById('enableNotifyBtn').addEventListener('click', () => {
+        if (!('Notification' in window)) { showToast('Use Export .ICS for phone alarms'); return; }
+        Notification.requestPermission().then(r => showToast(r === 'granted' ? 'Alerts enabled!' : 'Use Export .ICS')).catch(() => showToast('Use Export .ICS'));
+      });
+      document.getElementById('resetPlanBtn').addEventListener('click', () => { state.cycle = clone(DEFAULT_CYCLE); state.startDate = DEFAULT_START_DATE; state.alertTime = '06:30'; saveState(); renderPlanEditor(); renderHome(); showToast('Reset to defaults'); });
+      document.getElementById('exportIcsBtn').addEventListener('click', exportICS);
+
+      // ===== HOURLY WATER REMINDER BEEPER =====
+      let waterBeepOn = false;
+      let nextWaterBeepAt = null;
+
+      // Loud, punchy multi-burst water alarm (bass boom + sawtooth horn blasts through compressor)
+      function playWaterBeep() {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+
+          // Dynamics compressor keeps peak volume LOUD & punchy without ugly distortion
+          const comp = audioCtx.createDynamicsCompressor();
+          comp.threshold.setValueAtTime(-12, now);
+          comp.knee.setValueAtTime(6, now);
+          comp.ratio.setValueAtTime(12, now);
+          comp.attack.setValueAtTime(0.002, now);
+          comp.release.setValueAtTime(0.12, now);
+
+          const master = audioCtx.createGain();
+          master.gain.setValueAtTime(0.95, now);
+          comp.connect(master);
+          master.connect(audioCtx.destination);
+
+          // 3 explosive horn + sub-bass bursts
+          [0, 0.36, 0.72].forEach(offset => {
+            const t = now + offset;
+
+            // Sub-bass impact drop (explosive thump)
+            const sub = audioCtx.createOscillator();
+            const subG = audioCtx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(150, t);
+            sub.frequency.exponentialRampToValueAtTime(38, t + 0.24);
+            subG.gain.setValueAtTime(0.001, t);
+            subG.gain.linearRampToValueAtTime(0.95, t + 0.01);
+            subG.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+            sub.connect(subG); subG.connect(comp);
+            sub.start(t); sub.stop(t + 0.27);
+
+            // Loud cutting alarm horn (dual detuned sawtooth waves)
+            [920, 1240].forEach(f => {
+              const osc = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(f, t);
+              osc.frequency.linearRampToValueAtTime(f * 1.18, t + 0.16);
+              g.gain.setValueAtTime(0.001, t);
+              g.gain.linearRampToValueAtTime(0.42, t + 0.012);
+              g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+              osc.connect(g); g.connect(comp);
+              osc.start(t); osc.stop(t + 0.25);
+            });
+
+            // Short crisp filtered noise burst for explosive attack
+            const bufLen = Math.floor(audioCtx.sampleRate * 0.12);
+            const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buf;
+            const nFilter = audioCtx.createBiquadFilter();
+            nFilter.type = 'lowpass';
+            nFilter.frequency.setValueAtTime(1400, t);
+            const nG = audioCtx.createGain();
+            nG.gain.setValueAtTime(0.55, t);
+            nG.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+            noise.connect(nFilter); nFilter.connect(nG); nG.connect(comp);
+            noise.start(t);
+          });
+        } catch (e) {}
+      }
+
+      function updateWaterBeepUI() {
+        const btn = document.getElementById('waterBeepToggleBtn');
+        const lbl = document.getElementById('waterCountdown');
+        if (!waterBeepOn || !nextWaterBeepAt) {
+          btn.textContent = 'Beep: OFF';
+          btn.className = 'flex-1 py-1.5 px-2 rounded-xl text-[10px] font-bold border border-zinc-700 bg-zinc-900 text-zinc-300 cursor-pointer whitespace-nowrap';
+          lbl.textContent = 'Hourly beep off';
+          return;
+        }
+        btn.textContent = 'Beep: ON';
+        btn.className = 'flex-1 py-1.5 px-2 rounded-xl text-[10px] font-bold border border-sky-500 bg-sky-600 text-white cursor-pointer whitespace-nowrap';
+        const remSec = Math.max(0, Math.ceil((nextWaterBeepAt - Date.now()) / 1000));
+        const m = Math.floor(remSec / 60), s = remSec % 60;
+        lbl.textContent = `Next: ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function tickWaterBeeper() {
+        if (!waterBeepOn || !nextWaterBeepAt) return;
+        if (Date.now() >= nextWaterBeepAt) {
+          triggerWaterModal('DRINK WATER NOW!', 'Stay hydrated — log your glass below.');
+          nextWaterBeepAt = Date.now() + 60 * 60 * 1000;
+        }
+        updateWaterBeepUI();
+      }
+
+      document.getElementById('waterPlusBtn').addEventListener('click', () => {
+        const l = ensureLog(selectedDateKey);
+        l.water = (Number(l.water) || 0) + 1;
+        saveState();
+        document.getElementById('waterCountLabel').textContent = `${l.water} gl`;
+        showToast(`Water logged: ${l.water} ${l.water === 1 ? 'glass' : 'glasses'}`);
+      });
+
+      document.getElementById('waterMinusBtn').addEventListener('click', () => {
+        const l = ensureLog(selectedDateKey);
+        l.water = Math.max(0, (Number(l.water) || 0) - 1);
+        saveState();
+        document.getElementById('waterCountLabel').textContent = `${l.water} gl`;
+      });
+
+      document.getElementById('waterBeepToggleBtn').addEventListener('click', () => {
+        waterBeepOn = !waterBeepOn;
+        if (waterBeepOn) {
+          nextWaterBeepAt = Date.now() + 60 * 60 * 1000;
+          playWaterBeep();
+          showToast('Hourly water beeper ON (every 60 min)');
+        } else {
+          nextWaterBeepAt = null;
+          showToast('Hourly water beeper OFF');
+        }
+        updateWaterBeepUI();
+      });
+
+      document.getElementById('waterTestBeepBtn').addEventListener('click', () => {
+        playWaterBeep();
+        vibrateAlarm();
+        sendSilentNotification('Water Alarm Test', 'Drink water reminder + vibration active!', 'water-test');
+        showToast('💧 Loud water alarm + vibrate test!');
+      });
+
+      renderHome(); renderPlanEditor(); updateWaterBeepUI(); autoNotifyTodayOnce();
+      setInterval(tickWaterBeeper, 1000);
+    })();
+  </script>
+</body>
+</html>
